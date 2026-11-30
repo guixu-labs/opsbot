@@ -14,6 +14,7 @@
 
 /// <reference types="node" />
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { Mock } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { createRouter, createMemoryHistory } from 'vue-router'
@@ -337,14 +338,10 @@ describe('SessionDetailView — Reviewer 状态', () => {
     goalTextarea().dispatchEvent(new Event('input'))
     await flushPromises()
   }
-  // PUT 返回指定的保存值，其余请求沿用 mockFetchWithRun 的应答
-  function mockGoalSave(savedGoal: string) {
+  // PUT 交给给定的桩，其余请求沿用 mockFetchWithRun 的应答
+  function mockGoalFetch(put: Mock) {
     mockFetchWithRun(null)
     const base = globalThis.fetch
-    const put = vi.fn().mockResolvedValue({
-      ok: true,
-      json: vi.fn().mockResolvedValue({ ok: true, task_goal: savedGoal }),
-    })
     globalThis.fetch = vi.fn().mockImplementation((url: string, init?: any) => {
       if (init?.method === 'PUT') return put(url, init)
       if (url.includes('/api/v1/events')) {
@@ -352,6 +349,14 @@ describe('SessionDetailView — Reviewer 状态', () => {
       }
       return base(url, init)
     })
+  }
+  // PUT 立即返回指定的保存值
+  function mockGoalSave(savedGoal: string) {
+    const put = vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({ ok: true, task_goal: savedGoal }),
+    })
+    mockGoalFetch(put)
     return put
   }
 
@@ -412,6 +417,37 @@ describe('SessionDetailView — Reviewer 状态', () => {
     expect(goalUpdateBtn().disabled).toBe(false)
     await typeGoal('Y')
     expect(goalUpdateBtn().disabled).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('PUT 往返期间其他端改了目标：返回后以快照为准，不保留本端保存值', async () => {
+    await enableRealTopology()
+    let resolvePut: (value: unknown) => void = () => {}
+    const put = vi.fn().mockImplementation(
+      () => new Promise(resolve => { resolvePut = resolve }),
+    )
+    mockGoalFetch(put)
+    const wrapper = await mountSessionDetail(makeSession({
+      reviewer_enabled: true,
+      reviewer_task_goal: 'X',
+    }))
+
+    ;(wrapper.vm as any).onSelectAgent('reviewer')
+    await flushPromises()
+    await typeGoal('B')
+    goalUpdateBtn().click()
+    await flushPromises()
+    expect(put).toHaveBeenCalledTimes(1)
+    // PUT 尚未返回时，另一端写入的 W 先经快照到达，且是服务端的最终值
+    mockSessions.value = [makeSession({ reviewer_enabled: true, reviewer_task_goal: 'W' })]
+    await flushPromises()
+    resolvePut({ ok: true, json: vi.fn().mockResolvedValue({ ok: true, task_goal: 'B' }) })
+    await flushPromises()
+
+    expect(goalTextarea().value).toBe('W')
+    expect(goalUpdateBtn().disabled).toBe(true)
+    await typeGoal('B')
+    expect(goalUpdateBtn().disabled).toBe(false)
     wrapper.unmount()
   })
 

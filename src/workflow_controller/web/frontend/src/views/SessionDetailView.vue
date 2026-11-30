@@ -1421,14 +1421,16 @@ async function toggleReply() {
 
 async function saveReviewerGoal() {
   if (!reviewerGoalUpdatable.value) return
+  const snapshotAtRequest = reviewerTaskGoal.value
   reviewerGoalSaving.value = true
   try {
     const r = await fetch(`/api/v1/sessions/${sessionId.value}/reviewer-task-goal`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task_goal: reviewerGoalDraft.value }) })
     const data = await r.json().catch(() => ({}))
     if (!r.ok) { toast.error(`Reviewer 目标更新失败: ${data.detail || r.status}`); return }
-    reviewerGoalSnapshotAtSave = reviewerTaskGoal.value
-    reviewerGoalSaved.value = data.task_goal
-    reviewerGoalDraft.value = data.task_goal
+    // 往返期间快照没动：本端保存值优先到快照追平；快照已被其他端改动：直接以快照为准
+    reviewerGoalSnapshotAtSave = snapshotAtRequest
+    reviewerGoalSaved.value = reviewerTaskGoal.value === snapshotAtRequest ? data.task_goal : null
+    reviewerGoalDraft.value = appliedReviewerGoal.value
     reviewerGoalDirty.value = false
     toast.success('Reviewer 目标已更新')
     fetchLocalSession()
