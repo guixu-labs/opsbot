@@ -386,6 +386,10 @@ describe('SessionDetailView — Reviewer 状态', () => {
     expect(goalTextarea().value).toBe('收窄后的目标')
     expect(goalUpdateBtn().disabled).toBe(true)
     expect(mockToast.success).toHaveBeenCalledWith('Reviewer 目标已更新')
+    // 保存成功后重拉会话详情：已离开内存池的历史会话靠它刷新
+    const urls = (globalThis.fetch as Mock).mock.calls.map(call => call[0])
+    const putAt = urls.lastIndexOf('/api/v1/sessions/sess-1/reviewer-task-goal')
+    expect(urls.indexOf('/api/v1/sessions/sess-1', putAt)).toBeGreaterThan(putAt)
     wrapper.unmount()
   })
 
@@ -461,11 +465,97 @@ describe('SessionDetailView — Reviewer 状态', () => {
 
     ;(wrapper.vm as any).onSelectAgent('reviewer')
     await flushPromises()
-    const area = document.body.querySelector('.agent-detail-reviewer')!
-    expect(area).not.toBeNull()
-    expect(area.querySelector('textarea')!.value).toBe('')
-    const updateBtn = [...area.querySelectorAll('button')].find(b => b.textContent?.trim() === '更新') as HTMLButtonElement
-    expect(updateBtn.disabled).toBe(true)
+    expect(goalArea()).not.toBeNull()
+    expect(goalTextarea().value).toBe('')
+    expect(goalUpdateBtn().disabled).toBe(true)
+
+    await typeGoal('   ')
+    expect(goalUpdateBtn().disabled).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('保存失败时提示后端 detail 或错误，草稿保留且按钮恢复可用', async () => {
+    await enableRealTopology()
+    const put = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: vi.fn().mockResolvedValue({ detail: 'task_goal must not be empty' }),
+    })
+    mockGoalFetch(put)
+    const wrapper = await mountSessionDetail(makeSession({
+      reviewer_enabled: true,
+      reviewer_task_goal: '原目标',
+    }))
+
+    ;(wrapper.vm as any).onSelectAgent('reviewer')
+    await flushPromises()
+    await typeGoal('新目标')
+    goalUpdateBtn().click()
+    await flushPromises()
+    expect(mockToast.error).toHaveBeenLastCalledWith('Reviewer 目标更新失败: task_goal must not be empty')
+
+    put.mockImplementationOnce(() => Promise.reject(new Error('boom')))
+    goalUpdateBtn().click()
+    await flushPromises()
+    expect(mockToast.error).toHaveBeenLastCalledWith('Reviewer 目标更新失败: Error: boom')
+
+    expect(goalTextarea().value).toBe('新目标')
+    expect(goalUpdateBtn().disabled).toBe(false)
+    expect(mockToast.success).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('会话已结束、reviewer 已放行时编辑器仍可用', async () => {
+    await enableRealTopology()
+    mockFetchWithRun(null)
+    mockEvents.value = {
+      'sess-1': [{
+        session_id: 'sess-1',
+        timestamp: '2026-11-18T00:00:00',
+        event_type: 'log_auto',
+        data: { hook: 'stop_hook_llm', decision: 'let_exit' },
+      }],
+    }
+    const wrapper = await mountSessionDetail(makeSession({
+      reviewer_enabled: true,
+      reviewer_task_goal: '原目标',
+      state: 'completed',
+      result: 'success',
+    }))
+
+    ;(wrapper.vm as any).onSelectAgent('reviewer')
+    await flushPromises()
+    expect((wrapper.vm as any).selectedAgent?.status).toBe('completed')
+    expect(goalTextarea().disabled).toBe(false)
+    expect(goalUpdateBtn().disabled).toBe(true)
+
+    await typeGoal('收窄后的目标')
+    expect(goalUpdateBtn().disabled).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('正在编辑的草稿不被会话快照覆盖，关闭弹层后丢弃', async () => {
+    await enableRealTopology()
+    mockFetchWithRun(null)
+    const wrapper = await mountSessionDetail(makeSession({
+      reviewer_enabled: true,
+      reviewer_task_goal: '原目标',
+    }))
+
+    ;(wrapper.vm as any).onSelectAgent('reviewer')
+    await flushPromises()
+    await typeGoal('草稿')
+    mockSessions.value = [makeSession({ reviewer_enabled: true, reviewer_task_goal: '另一端的目标' })]
+    await flushPromises()
+    expect(goalTextarea().value).toBe('草稿')
+    expect(goalUpdateBtn().disabled).toBe(false)
+
+    ;(wrapper.vm as any).showAgentDetail = false
+    await flushPromises()
+    ;(wrapper.vm as any).onSelectAgent('reviewer')
+    await flushPromises()
+    expect(goalTextarea().value).toBe('另一端的目标')
+    expect(goalUpdateBtn().disabled).toBe(true)
     wrapper.unmount()
   })
 })

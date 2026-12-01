@@ -96,11 +96,7 @@ Web 界面的用户可见品牌名**可配置**：全局 `workflow-controller-co
 
 从侧栏项目行右侧的「＋」打开新建会话弹窗，在弹窗中选择运行时、模型并填写提示词。侧栏「添加项目」打开导入弹窗。任一项目有运行中会话时，侧栏显示「全部停止」，确认后向所有项目的会话发出停止请求。
 
-不同项目的 session 可以并发，且不会排队或切换其他项目的旧会话。若当前目录已有 running
-session，新建弹窗直接禁用启动并提示先暂停或停止该 session；恢复同目录的另一个 session
-同样被前后端拒绝。同一规范化项目目录始终最多一个运行时。会话模型、
-Reviewer 模型/provider 与 Reviewer 参数在启动时固化到 session，后续全局设置变化不影响
-已有会话。
+不同项目的 session 可以并发，且不会排队或切换其他项目的旧会话。若当前目录已有 running session，新建弹窗直接禁用启动并提示先暂停或停止该 session；恢复同目录的另一个 session同样被前后端拒绝。同一规范化项目目录始终最多一个运行时。会话模型、Reviewer 模型/provider 与 Reviewer 参数在启动时固化到 session，后续全局设置变化不影响已有会话。Reviewer 目标不固化：它启动时取项目配置，之后可在 Session Detail 的 Reviewer 节点详情里按会话更新，不回写项目 yaml（见「Agent 调用树」）。
 Reviewer thinking mode、预算和 `max_tokens` 在普通会话创建时固化：请求值优先，其次取项目配置，最后取全局配置。项目配置 API 对未显式配置的字段返回 `null`，以保留回退语义。新建会话的「高级设置」收纳 Reviewer 开关、模型、thinking mode、思考 token 预算及 max tokens；两个模型下拉统一显示 Provider 的**自定义名**，旧数据缺失该字段时回退显示模型名（模型也为空时显示 `(无模型)`）。会话模型下拉只提供额度可用且 Worker 验证有效的 Provider；runtime 不匹配的候选保留但禁用，并在显示名后追加绑定原因（如 `glm-prod（绑定 OpenCode）`）。Reviewer 模型下拉不按顶部代理框架过滤，跨 runtime 的可用模型并列，显示「代理框架：自定义名」（如 `Codex CLI：glm-4.7-prod`），用于区分混合模型池中各 Provider 的归属与身份；两个下拉的选项在悬浮时以 tooltip 显示该 Provider 的 base_url（为空则不提供悬浮）。Provider 测试完整探测 `disabled`、`enabled`、`adaptive`、省略字段并持久化支持集合，thinking mode 下拉只显示当前 Provider 实测支持的选项；项目/全局配置异步返回后也重新按当前 Provider 支持集合收敛，避免表单保留不支持的模式。仅选择 `enabled` 时可编辑预算，其余模式隐藏或禁用预算；max tokens 始终可编辑，默认 2048、最小 2048、步进 1024，thinking enabled 时后端仍保证至少为「思考预算 + 1024」。graph 插件尚未迁移到 mode 协议：workflow 启动分支临时把 `enabled` 映射为旧 `reviewer_thinking_enabled=true`，其余 mode 映射为 `false`；旧布尔 `false` 与未显式配置的旧默认值按原有语义还原为 `disabled`，待插件适配 `reviewer_thinking_mode` 后移除兼容映射。traceback 检查点重放同样尚未迁移：共享表单在父状态未提供 `reviewerThinkingMode` 时显示旧 thinking 布尔开关，不显示无效的 mode 下拉，并以同一规则兼容旧配置、旧快照与旧请求。
 
 新建会话表单读取项目 `workflow-controller.yaml` 的显式值；`/api/project-config` 对未配置的 `reviewer.enabled`、`loop.evaluator` 和 `loop.max_iterations` 返回 `null`。graph 插件启用时，未配置值分别默认关闭 Reviewer、`always_complete`、3 次迭代；插件未启用时默认开启 Reviewer、未指定 evaluator、10 次迭代。普通会话和 workflow run 都在启动请求中固化 Reviewer 开关及运行参数，后续项目配置变化不影响已创建的执行。**注意**：表单默认值（按插件状态推导）会以显式 `reviewer_enabled` 下发，故项目 yaml 未显式配置该字段时，全局 `workflow-controller-config.yaml` 的 `reviewer.enabled` 不再约束弹窗启动的会话（会话按表单默认值固化，而非回退全局 kill-switch）。
@@ -490,7 +486,7 @@ Worker 运行时为 `Codex CLI` 时，Provider 测试先做 model catalog prefli
 | 易混对 | 区别 |
 |--------|------|
 | `starting_prompt` vs `system_prompt`（都在项目设置）| starting = 任务级（这轮干啥）；system = 内核级（claude 行为约束，如 gate discipline）|
-| `system_prompt` vs `reviewer.task_goal`（都项目设置）| system_prompt = **worker** 内核（driver 的 system message，怎么干）；task_goal = **reviewer** 判据（裸 HTTP 的 prompt，判产出达不达标）。reviewer **不读** system_prompt——详见 [reviewer-design.md §2.2](designs/reviewer.md) |
+| `system_prompt` vs `reviewer.task_goal`（都项目设置）| system_prompt = **worker** 内核（driver 的 system message，怎么干）；task_goal = **reviewer** 判据（裸 HTTP 的 prompt，判产出达不达标）。reviewer **不读** system_prompt——详见 [reviewer-design.md §2.2](designs/reviewer.md)。task_goal 在会话启动时取项目值，之后可在 Session Detail 的 Reviewer 节点详情里按会话更新，不回写项目 yaml |
 | `handoff_prompt_path` vs 交接产物（breather）| prompt_path = 给 handoff agent 的**指令文件**（输入）；交接产物名由系统生成，格式为 `<源 session ID 前 8 位>-handoff-<轮次>-doc`，不能在设置页指定。详见 breather 文档 §6 |
 | `handoff_prompt_path` vs `continuation_prompt_path`（breather）| handoff = 给 **handoff agent** 的指令（怎么盘点写交接文档）；continuation = 给**接续 worker** 的指令（读交接文档后怎么接续）。两者都可在项目 `workflow-controller.yaml` 里 per-project 配，详见 breather 文档 §8 |
 | `runtime`（项目设置）vs `回复模式`（全局设置）| runtime = worker 用哪个 driver（sdk/cli/opencode）；回复模式 = reviewer 主动答还是等人工（auto/manual）。两者现在分居两区 |

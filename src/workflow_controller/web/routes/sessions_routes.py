@@ -224,7 +224,11 @@ async def set_session_reviewer_task_goal(
     body: dict[str, Any],
     request: Request,
 ) -> dict[str, Any]:
-    """更新会话当前生效的 reviewer 任务目标，回显保存后的值。"""
+    """更新会话当前生效的 reviewer 任务目标，回显保存后的值。
+
+    过渡路由：内核 api/http 自 axcor v0.2.4 起提供同形端点；opsbot 复用内核路由时
+    删除本路由及清单登记与约定用例。
+    """
     task_goal = body.get("task_goal")
     if not isinstance(task_goal, str):
         raise HTTPException(status_code=400, detail="task_goal must be a string")
