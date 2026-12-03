@@ -15,6 +15,7 @@
 import { computed, ref } from 'vue'
 import type { SessionInfo, PipelineSnapshot, UsageSnapshot, ConfigInfo, ClaudeEvent, HandoffState, LoopState } from '../types/api'
 import { isWaitingRelevantEvent, waitingInputKind, type WaitingInputKind } from '../utils/waitingInput'
+import { isReviewerTruncated, REVIEWER_TRUNCATED_WARNING } from '../utils/reviewerTruncated'
 
 export type PipelineMap = Record<string, PipelineSnapshot>
 
@@ -127,6 +128,9 @@ function _attachListeners() {
     try {
       const ev = JSON.parse(e.data) as ClaudeEvent
       if (isNoiseEvent(ev)) return                              // 跳过 thinking_tokens 等高频遥测
+      if (isReviewerTruncated(ev)) {
+        window.$message?.warning(REVIEWER_TRUNCATED_WARNING)
+      }
       if (ev.run_id) {
         _bumpRunCount(ev.run_id, isStateRelevantEvent(ev))
       }
