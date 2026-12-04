@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from workflow_controller.api.http.app import (
     load_boot_context,
@@ -32,11 +33,16 @@ from workflow_controller.api.http.app import (
 from workflow_controller.api.http.mounting import register_kernel_routes
 from workflow_controller.config.settings import DEFAULT_BRAND_NAME
 from workflow_controller.web.console import OPENAPI_TAGS, assemble_console
+from workflow_controller.web.spa import mount_spa
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
+    from fastapi.requests import Request
+
 log = logging.getLogger(__name__)
+
+_BOOT_LOCK_ERROR = "该目录已有另一个 controller 实例运行"
 
 
 @asynccontextmanager
@@ -55,12 +61,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     prepare_logging(context)
     reset_sse_exit_flag()
 
-    orchestrator, api = await boot(
-        context.config,
-        context.config_path,
-        settings_dir=context.settings_dir,
-        hook_port=context.hook_port,
-    )
+    try:
+        orchestrator, api = await boot(
+            context.config,
+            context.config_path,
+            settings_dir=context.settings_dir,
+            hook_port=context.hook_port,
+        )
+    except Exception as exc:
+        app.state.boot_error = str(exc)
+        mount_spa(app)
+        log.error("Web API boot failed: %s", app.state.boot_error)
+        yield
+        return
+
     app.state.api = api
 
     await assemble_console(app)
@@ -96,5 +110,20 @@ def create_app() -> FastAPI:
     )
 
     register_kernel_routes(app)
+
+    @app.middleware("http")
+    async def boot_failure_response(request: Request, call_next):
+        boot_error = getattr(app.state, "boot_error", None)
+        if boot_error is None or not request.url.path.startswith("/api/"):
+            return await call_next(request)
+        message = _BOOT_LOCK_ERROR if "已有 controller 实例运行" in boot_error else boot_error
+        return JSONResponse(
+            {"error": message, "detail": boot_error},
+            status_code=503,
+        )
+
+    @app.get("/api/v1/boot/status")
+    async def boot_status() -> dict[str, str | None]:
+        return {"error": getattr(app.state, "boot_error", None)}
 
     return app
