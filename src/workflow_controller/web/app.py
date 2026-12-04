@@ -31,12 +31,31 @@ from workflow_controller.api.http.app import (
 )
 from workflow_controller.api.http.mounting import register_kernel_routes
 from workflow_controller.config.settings import DEFAULT_BRAND_NAME
-from workflow_controller.web.console import OPENAPI_TAGS, assemble_console
+from workflow_controller.web.boot import BOOT_STATUS_PATH, boot_status_response
+from workflow_controller.web.console import (
+    OPENAPI_TAGS,
+    assemble_console,
+    register_boot_status_router,
+)
+from workflow_controller.web.spa import mount_spa
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
+    from fastapi.requests import Request
+
 log = logging.getLogger(__name__)
+
+
+def _is_instance_conflict(exc: BaseException) -> bool:
+    """按异常链判断启动失败是否由同目录实例锁冲突引起。"""
+    try:
+        from workflow_controller.core.orchestrator import InstanceAlreadyRunningError
+    except ImportError:
+        return False
+    return isinstance(exc, InstanceAlreadyRunningError) or isinstance(
+        exc.__cause__, InstanceAlreadyRunningError
+    )
 
 
 @asynccontextmanager
@@ -55,12 +74,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     prepare_logging(context)
     reset_sse_exit_flag()
 
-    orchestrator, api = await boot(
-        context.config,
-        context.config_path,
-        settings_dir=context.settings_dir,
-        hook_port=context.hook_port,
-    )
+    try:
+        orchestrator, api = await boot(
+            context.config,
+            context.config_path,
+            settings_dir=context.settings_dir,
+            hook_port=context.hook_port,
+        )
+    except Exception as exc:
+        app.state.boot_error = str(exc)
+        app.state.boot_error_kind = (
+            "instance_already_running" if _is_instance_conflict(exc) else "boot_failed"
+        )
+        mount_spa(app)
+        log.exception("Web API boot failed: %s", app.state.boot_error)
+        yield
+        return
+
     app.state.api = api
 
     await assemble_console(app)
@@ -96,5 +126,22 @@ def create_app() -> FastAPI:
     )
 
     register_kernel_routes(app)
+
+    @app.middleware("http")
+    async def boot_failure_response(request: Request, call_next):
+        """启动失败时统一拦截 API 请求，启动状态端点交由路由响应。"""
+        boot_error = getattr(app.state, "boot_error", None)
+        if (
+            boot_error is None
+            or not request.url.path.startswith("/api/")
+            or request.url.path == BOOT_STATUS_PATH
+        ):
+            return await call_next(request)
+        return boot_status_response(
+            boot_error,
+            getattr(app.state, "boot_error_kind", None),
+        )
+
+    register_boot_status_router(app)
 
     return app
