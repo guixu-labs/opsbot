@@ -18,26 +18,33 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from workflow_controller.api.core_api import BootError
 from workflow_controller.web.app import create_app
 
 
 def test_boot_failure_serves_status_and_diagnostic_response(monkeypatch, tmp_path) -> None:
     """实例锁失败的第二实例保留诊断服务，并返回用户可读错误。"""
-    app = create_app()
 
-    def fake_mount_spa(app):
-        @app.get("/{full_path:path}")
-        async def spa(full_path: str) -> str:
-            return "spa"
+    class FakeInstanceAlreadyRunningError(RuntimeError):
+        """模拟未来内核的实例锁冲突异常。"""
 
-    monkeypatch.setattr("workflow_controller.web.app.mount_spa", fake_mount_spa)
+    dist = tmp_path / "frontend-dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("spa", encoding="utf-8")
+    monkeypatch.setattr(
+        "workflow_controller.core.orchestrator.InstanceAlreadyRunningError",
+        FakeInstanceAlreadyRunningError,
+        raising=False,
+    )
+    monkeypatch.setattr("workflow_controller.web.spa._frontend_dist", lambda: dist)
 
     async def fail_boot(*args, **kwargs):
-        raise RuntimeError("检测到 test-dir 下已有 controller 实例运行，拒绝启动")
+        raise BootError("检测到 test-dir 下已有 controller 实例运行，拒绝启动") from (
+            FakeInstanceAlreadyRunningError()
+        )
 
     monkeypatch.setattr("workflow_controller.api.core_api.boot", fail_boot)
-    with TestClient(app) as client, monkeypatch.context() as patch:
-        patch.setattr("pathlib.Path.cwd", lambda: tmp_path)
+    with TestClient(create_app()) as client:
         status = client.get("/api/v1/boot/status")
         session = client.get("/api/v1/sessions")
 
@@ -45,6 +52,7 @@ def test_boot_failure_serves_status_and_diagnostic_response(monkeypatch, tmp_pat
     assert status.json() == {
         "error": "该目录已有另一个 controller 实例运行",
         "detail": "检测到 test-dir 下已有 controller 实例运行，拒绝启动",
+        "kind": "instance_already_running",
     }
     assert session.status_code == 503
     assert session.json()["error"] == "该目录已有另一个 controller 实例运行"
