@@ -32,7 +32,11 @@ from workflow_controller.api.http.app import (
 )
 from workflow_controller.api.http.mounting import register_kernel_routes
 from workflow_controller.config.settings import DEFAULT_BRAND_NAME
-from workflow_controller.web.console import OPENAPI_TAGS, assemble_console
+from workflow_controller.web.console import (
+    OPENAPI_TAGS,
+    assemble_console,
+    register_boot_status_router,
+)
 from workflow_controller.web.spa import mount_spa
 
 if TYPE_CHECKING:
@@ -122,8 +126,6 @@ def create_app() -> FastAPI:
             status_code=503,
         )
 
-    @app.get("/api/v1/boot/status")
-    async def boot_status() -> dict[str, str | None]:
-        return {"error": getattr(app.state, "boot_error", None)}
+    register_boot_status_router(app)
 
     return app
