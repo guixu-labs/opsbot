@@ -25,6 +25,13 @@ def test_boot_failure_serves_status_and_diagnostic_response(monkeypatch, tmp_pat
     """实例锁失败的第二实例保留诊断服务，并返回用户可读错误。"""
     app = create_app()
 
+    def fake_mount_spa(app):
+        @app.get("/{full_path:path}")
+        async def spa(full_path: str) -> str:
+            return "spa"
+
+    monkeypatch.setattr("workflow_controller.web.app.mount_spa", fake_mount_spa)
+
     async def fail_boot(*args, **kwargs):
         raise RuntimeError("检测到 test-dir 下已有 controller 实例运行，拒绝启动")
 
