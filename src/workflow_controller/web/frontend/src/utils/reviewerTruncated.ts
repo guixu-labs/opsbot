@@ -16,7 +16,7 @@ import type { ClaudeEvent } from '../types/api'
 
 /** Reviewer 输出被 max_tokens 截断时，前端弹出的提醒文案。 */
 export const REVIEWER_TRUNCATED_WARNING =
-  'Reviewer 返回内容超出输出上限被截断，请调大「最大输出 tokens」配置后重试。'
+  'Reviewer 返回内容超出输出上限被截断。请调大「最大输出 tokens」配置后重启会话以生效。'
 
 /** 判定事件是否为 reviewer 因 max_tokens 截断而 fallback 的 AUQ 判定。 */
 export function isReviewerTruncated(ev: ClaudeEvent): boolean {
