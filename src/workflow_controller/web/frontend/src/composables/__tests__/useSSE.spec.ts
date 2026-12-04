@@ -215,11 +215,14 @@ describe('useSSE reviewer 截断提醒', () => {
   it('pretool_hook_llm 事件 truncated=true 时弹出 warning toast', async () => {
     const listeners: Record<string, (e: MessageEvent) => void> = {}
     const warnings: string[] = []
+    let eventSource: any
     vi.stubGlobal('window', {
       addEventListener: () => {},
       $message: { warning: (s: string) => warnings.push(s) },
     })
     vi.stubGlobal('EventSource', class {
+      constructor() { eventSource = this }
+      onopen: () => void = () => {}
       addEventListener(type: string, fn: (e: MessageEvent) => void) { listeners[type] = fn }
       close() {}
     })
@@ -233,6 +236,15 @@ describe('useSSE reviewer 截断提醒', () => {
     emit({ session_id: 's1', event_type: 'log_auto', data: { hook: 'pretool_hook_llm', truncated: true, action: 'block_with_feedback' } })
     expect(warnings).toHaveLength(1)
     expect(warnings[0]).toContain('最大输出 tokens')
+
+    emit({ session_id: 's1', event_type: 'log_auto', data: { hook: 'pretool_hook_llm', truncated: true, action: 'block_with_feedback' } })
+    emit({ session_id: 's2', event_type: 'log_auto', data: { hook: 'pretool_hook_llm', truncated: true, action: 'block_with_feedback' } })
+    expect(warnings).toHaveLength(2)
+
+    // SSE 建连即回放最近事件，刷新/重连不能让同一 session 的历史截断再次弹窗
+    eventSource.onopen()
+    emit({ session_id: 's1', event_type: 'log_auto', data: { hook: 'pretool_hook_llm', truncated: true, action: 'block_with_feedback' } })
+    expect(warnings).toHaveLength(2)
   })
 
   it('truncated=false 时不弹 toast', async () => {
