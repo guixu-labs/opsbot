@@ -93,6 +93,17 @@ describe('App boot status', () => {
     expect(checkAuthMock).not.toHaveBeenCalled()
   })
 
+  it('treats an empty error message as a boot failure', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      json: async () => ({ error: '', kind: 'boot_failed' }),
+    })))
+    const wrapper = await mountApp()
+
+    expect(wrapper.find('.boot-error').exists()).toBe(true)
+    expect(connectMock).not.toHaveBeenCalled()
+    expect(checkAuthMock).not.toHaveBeenCalled()
+  })
+
   it('initializes normally when boot has no error', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({
       json: async () => ({ error: null, kind: null }),

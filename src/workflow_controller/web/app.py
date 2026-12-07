@@ -47,15 +47,31 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
+def _caused_by(exc: BaseException, error_type: type[BaseException]) -> bool:
+    """沿异常 cause 链判断错误类型。"""
+    while exc is not None:
+        if isinstance(exc, error_type):
+            return True
+        exc = exc.__cause__
+    return False
+
+
 def _is_instance_conflict(exc: BaseException) -> bool:
     """按异常链判断启动失败是否由同目录实例锁冲突引起。"""
     try:
         from workflow_controller.core.orchestrator import InstanceAlreadyRunningError
     except ImportError:
         return False
-    return isinstance(exc, InstanceAlreadyRunningError) or isinstance(
-        exc.__cause__, InstanceAlreadyRunningError
-    )
+    return _caused_by(exc, InstanceAlreadyRunningError)
+
+
+def _is_safe_diagnostic_boot_failure(exc: BaseException) -> bool:
+    """判断失败是否已由内核回滚，可安全保留诊断服务。"""
+    try:
+        from workflow_controller.hooks.server import HookServerStartupError
+    except ImportError:
+        return False
+    return _is_instance_conflict(exc) or _caused_by(exc, HookServerStartupError)
 
 
 @asynccontextmanager
@@ -82,7 +98,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             hook_port=context.hook_port,
         )
     except Exception as exc:
-        app.state.boot_error = str(exc)
+        if not _is_safe_diagnostic_boot_failure(exc):
+            log.exception("Web API boot failed after resources may have started; exiting")
+            raise
+        app.state.boot_error = str(exc) or exc.__class__.__name__
         app.state.boot_error_kind = (
             "instance_already_running" if _is_instance_conflict(exc) else "boot_failed"
         )

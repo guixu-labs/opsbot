@@ -104,7 +104,7 @@ async function checkBootStatus() {
   try {
     const response = await fetch('/api/v1/boot/status')
     const data = await response.json() as { error: string | null; kind: BootErrorKind | null }
-    if (data.error) {
+    if (data.error !== null) {
       bootError.value = data.error
       bootErrorKind.value = data.kind ?? 'boot_failed'
       return
@@ -114,7 +114,7 @@ async function checkBootStatus() {
 
 onMounted(async () => {
   await checkBootStatus()
-  if (bootError.value) return
+  if (bootError.value !== null) return
   loadAppSidebarWidth()
   connect()
   checkAuth()
@@ -188,7 +188,7 @@ const themeOverrides = computed(() => {
     <n-dialog-provider>
       <n-message-provider>
         <NaiveBridge>
-          <div v-if="bootError" class="boot-error">
+          <div v-if="bootError !== null" class="boot-error">
             <h1>启动失败</h1>
             <p>{{ bootError }}</p>
             <p v-if="bootErrorKind === 'instance_already_running'">

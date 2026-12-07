@@ -16,9 +16,11 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
 from workflow_controller.api.core_api import BootError
+from workflow_controller.hooks.server import HookServerStartupError
 from workflow_controller.web.app import create_app
 
 
@@ -57,3 +59,36 @@ def test_boot_failure_serves_status_and_diagnostic_response(monkeypatch, tmp_pat
     assert session.status_code == 503
     assert session.json()["error"] == "该目录已有另一个 controller 实例运行"
     assert client.get("/").status_code == 200
+
+
+def test_empty_safe_boot_error_is_normalized(monkeypatch, tmp_path) -> None:
+    """空消息的安全启动失败仍返回非空诊断文案。"""
+    dist = tmp_path / "frontend-dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("spa", encoding="utf-8")
+    monkeypatch.setattr("workflow_controller.web.spa._frontend_dist", lambda: dist)
+
+    async def fail_boot(*args, **kwargs):
+        raise BootError("") from HookServerStartupError()
+
+    monkeypatch.setattr("workflow_controller.api.core_api.boot", fail_boot)
+    with TestClient(create_app()) as client:
+        response = client.get("/api/v1/boot/status")
+
+    assert response.status_code == 503
+    assert response.json()["error"] == "BootError"
+    assert response.json()["kind"] == "boot_failed"
+
+
+def test_post_start_boot_failure_exits_without_diagnostics(monkeypatch) -> None:
+    """启动后半程失败退出进程，避免已启动内核资源随诊断服务常驻。"""
+    app = create_app()
+
+    async def fail_boot(*args, **kwargs):
+        raise RuntimeError("post-start failure")
+
+    monkeypatch.setattr("workflow_controller.api.core_api.boot", fail_boot)
+    with pytest.raises(RuntimeError, match="post-start failure"), TestClient(app):
+        pass
+
+    assert not hasattr(app.state, "boot_error")
