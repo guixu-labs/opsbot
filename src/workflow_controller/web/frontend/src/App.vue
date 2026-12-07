@@ -104,7 +104,7 @@ async function checkBootStatus() {
   try {
     const response = await fetch('/api/v1/boot/status')
     const data = await response.json() as { error: string | null; kind: BootErrorKind | null }
-    if (data.error !== null) {
+    if (data.error != null) {
       bootError.value = data.error
       bootErrorKind.value = data.kind ?? 'boot_failed'
       return
@@ -192,11 +192,12 @@ const themeOverrides = computed(() => {
             <h1>启动失败</h1>
             <p>{{ bootError }}</p>
             <p v-if="bootErrorKind === 'instance_already_running'">
-              请关闭当前目录已有 controller 实例后重试。
+              请关闭当前目录已有 controller 实例后重启。
             </p>
             <p v-else>请根据错误信息排查后重试。</p>
           </div>
-          <n-layout v-else has-sider style="height: 100%">
+          <template v-else>
+          <n-layout has-sider style="height: 100%">
             <n-layout-sider
               :width="appSidebarWidth"
               :collapsed-width="0"
@@ -232,6 +233,7 @@ const themeOverrides = computed(() => {
             </n-layout>
           </n-layout>
           <SettingsModal />
+          </template>
         </NaiveBridge>
       </n-message-provider>
     </n-dialog-provider>
