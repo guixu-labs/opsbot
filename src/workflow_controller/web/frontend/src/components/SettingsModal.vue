@@ -16,6 +16,7 @@
 
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch, onMounted, h, nextTick } from 'vue'
+import type { VNode } from 'vue'
 import { NButton, NInput, NInputNumber, NSelect, NCard, NTag, NFlex, NCheckbox, NAlert, NDataTable, NFormItem, NEmpty, NModal, NTabs, NTabPane, NSpin, NText, NTooltip } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
 import { useToast } from '../composables/useToast'
@@ -418,6 +419,21 @@ const modelCatalogName = ref('')
 const resolvedModelCatalogPath = ref('')
 const MODEL_CATALOG_ERROR = '请配置第三方 provider 官方推荐的 model catalog JSON 文件，并将所在绝对路径输入设置中'
 const INVALID_MODEL_CATALOG_ERROR = '请输入合法且包含正确模型名的 model catalog JSON 文件路径'
+
+const SUBSCRIPTION_HINTS = [
+  '复用 Workflow Controller 服务用户的 Codex CLI 登录。默认使用 ~/.codex，也可在启动服务时设置 CODEX_HOME。',
+  '如果服务主机需要通过代理访问 ChatGPT，请在启动 Workflow Controller 前设置 HTTP_PROXY 和 HTTPS_PROXY。更改代理后需重启 Workflow Controller。',
+]
+const SUBSCRIPTION_HINT_STYLE = { maxWidth: '360px' }
+
+// 包住整个订阅选项行，使整行都能悬停触发，提示框相对整行居中。
+function renderProviderTypeOption({ node, option }: { node: VNode, option: any }) {
+  if (option.value !== 'chatgpt_subscription') return node
+  return h(NTooltip, { trigger: 'hover', style: SUBSCRIPTION_HINT_STYLE }, {
+    trigger: () => node,
+    default: () => SUBSCRIPTION_HINTS.map(hint => h('div', hint)),
+  })
+}
 
 // 测试通过只对当时那组参数有效：任一待测参数（runtime/密钥/模型/base_url）变动即失效，
 // 确保存进去的就是实际测过的组合。
@@ -1246,19 +1262,20 @@ function onDirSelected(path: string) {
 
             <n-card title="添加新供应商" size="small" embedded>
               <n-flex vertical :size="8">
-                <n-select
-                  :value="pendingKey.type || 'api_key'"
-                  :options="[
-                    { label: 'API 密钥', value: 'api_key' },
-                    { label: 'Codex ChatGPT 订阅', value: 'chatgpt_subscription' },
-                  ]"
-                  @update:value="value => pendingKey.type = value"
-                />
-                <p v-if="pendingSubscription" style="font-size:12px">
-                  复用 Workflow Controller 服务用户的 Codex CLI 登录。默认使用 ~/.codex，也可在启动服务时设置 CODEX_HOME。
-                  <br>
-                  如果服务主机需要通过代理访问 ChatGPT，请在启动 Workflow Controller 前设置 HTTP_PROXY 和 HTTPS_PROXY。更改代理后需重启 Workflow Controller。
-                </p>
+                <n-tooltip trigger="hover" :disabled="!pendingSubscription" :style="SUBSCRIPTION_HINT_STYLE">
+                  <template #trigger>
+                    <n-select
+                      :value="pendingKey.type || 'api_key'"
+                      :options="[
+                        { label: 'API 密钥', value: 'api_key' },
+                        { label: 'Codex ChatGPT 订阅', value: 'chatgpt_subscription' },
+                      ]"
+                      :render-option="renderProviderTypeOption"
+                      @update:value="value => pendingKey.type = value"
+                    />
+                  </template>
+                  <div v-for="hint in SUBSCRIPTION_HINTS" :key="hint">{{ hint }}</div>
+                </n-tooltip>
                 <n-select
                   v-if="!pendingSubscription"
                   v-model:value="pendingRuntime"

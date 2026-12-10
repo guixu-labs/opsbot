@@ -14,7 +14,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { nextTick, ref } from 'vue'
+import { h, nextTick, ref } from 'vue'
+import { NSelect, NTooltip } from 'naive-ui'
 
 const mockVisible = ref(true)
 const mockInitialSection = ref('模型供应商')
@@ -247,6 +248,38 @@ describe('SettingsModal provider interactions', () => {
 
     expect(subscriptionSaveBody).toBeUndefined()
     expect(findButton('添加并保存')?.disabled).toBe(true)
+  })
+
+  it('shows the subscription usage tip on hovering the whole option or select, not in the add form', async () => {
+    const mounted = await mountSettings()
+    activeWrapper = mounted.wrapper
+    const { setupState } = mounted
+
+    expect(document.body.textContent).not.toContain('HTTP_PROXY 和 HTTPS_PROXY')
+    // 下拉选项：整行节点都作为悬浮触发区域
+    const typeSelect = mounted.wrapper.findAllComponents(NSelect)
+      .find(select => (select.props('options') as any[]).some(option => option.value === 'chatgpt_subscription'))!
+    const renderOption = typeSelect.props('renderOption') as (info: any) => any
+    const row = h('div', 'Codex ChatGPT 订阅')
+    const optionTip = renderOption({ node: row, option: { value: 'chatgpt_subscription' } })
+    expect(optionTip.type).toBe(NTooltip)
+    expect(optionTip.children.trigger()).toBe(row)
+    expect(renderOption({ node: row, option: { value: 'api_key' } })).toBe(row)
+
+    // 选中订阅后：整个选择框都作为悬浮触发区域
+    setupState.pendingKey = { type: 'chatgpt_subscription', model: 'gpt-5.3-codex', key: '', base_url: '' }
+    await nextTick()
+    vi.useFakeTimers()
+    try {
+      typeSelect.element.dispatchEvent(new MouseEvent('mouseenter'))
+      // 悬停提示默认延迟 100ms 显示
+      vi.advanceTimersByTime(150)
+      await nextTick()
+
+      expect(document.body.textContent).toContain('HTTP_PROXY 和 HTTPS_PROXY')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('rejects a duplicate provider without posting it', async () => {
