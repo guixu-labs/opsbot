@@ -108,7 +108,9 @@ markers = [
 ]
 
 [tool.importlinter]
-root_package = "workflow_controller"
+# grimp 按目录遍历顺序识别命名空间包：同级的内核包 plugin 先被遍历时，plugins 整棵会漏出导入图；
+# 把 plugins 单独声明为根包，保证它总能进入导入图
+root_packages = ["workflow_controller", "workflow_controller.plugins"]
 exclude_type_checking_imports = true
 
 [[tool.importlinter.contracts]]
