@@ -382,3 +382,41 @@ test('terminal stop reason and session error are visible in the detail header', 
   await expect(page.locator('.session-detail-shell').getByText(error, { exact: true }))
     .toBeVisible()
 })
+
+test('Side Chat restores a background answer without resending and drops an expired tab', async ({ page }) => {
+  // 重放刷新和过期响应，防止用户的提问在恢复时被重复提交。
+  const sid = 'side-chat-source'
+  const url = '/session/' + sid
+  const chat = {
+    btw_id: 'chat', source_id: sid, model: 'test', active: null, cursor: 0, events: [],
+    cutoff: { timestamp: '2026-11-05T10:00:01Z', preview: '上次回答' },
+  }
+  const question = { type: 'user', seq: 1, turn_id: 't', text: '为什么？' }
+  let turns = 0
+  await mockSessionPage(page, sessionPayload({ id: sid }))
+  await page.route('**/api/v1/sessions/' + sid + '/btw', route => route.fulfill({ status: 201, json: chat }))
+  await page.route('**/api/v1/btw/chat/turns', route => {
+    turns++
+    return route.fulfill({ status: 202, json: { ...chat, active: 't', cursor: 1, events: [question] } })
+  })
+  await page.route(/\/api\/v1\/btw\/chat(\?.*)?$/, route => route.fulfill({
+    json: { ...chat, cursor: 2, events: [question, { ...question, seq: 2, type: 'completed', text: '**已验证**' }] },
+  }))
+  await page.getByRole('button', { name: '＋ Side Chat' }).click()
+  const input = page.getByLabel('侧会话问题')
+  await input.fill(question.text)
+  await input.press('Enter')
+  await page.getByRole('button', { name: '主会话', exact: true }).click()
+  await page.getByRole('button', { name: '侧会话 1 •' }).click()
+  await expect(page.getByRole('log', { name: '侧会话消息' })).toContainText('已验证')
+  await page.reload()
+  await expect(input).toBeVisible()
+  await expect(page.locator('.side .completed b')).toHaveText('已验证')
+  expect(turns).toBe(1)
+  expect(new URL(page.url()).pathname).toBe(url)
+  await page.route('**/api/v1/btw/chat', route => route.fulfill({ status: 410, json: { detail: '已过期' } }))
+  await page.reload()
+  await expect(page.getByRole('button', { name: '＋ Side Chat' })).toBeEnabled()
+  await expect(page.locator('.session-panels')).toBeVisible()
+  await expect(input).toHaveCount(0)
+})

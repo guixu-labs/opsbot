@@ -1,0 +1,61 @@
+/*
+  Copyright (c) 2026 Workflow Controller Contributors
+
+  Licensed under the MIT License (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://opensource.org/licenses/MIT
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+*/
+import { flushPromises, mount } from '@vue/test-utils'
+import { expect, it, vi } from 'vitest'
+import { ref, defineComponent } from 'vue'
+import SideChats from '../components/SideChats.vue'
+
+it('creates by REST and switches without losing the draft or recreating the chat', async () => {
+  sessionStorage.clear()
+  const data = { btw_id: 'b', source_id: 's', model: 'model', active: null, cutoff: { timestamp: 'today' }, events: [], cursor: 0 }
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json(data, { status: 201 }))
+    .mockResolvedValueOnce(Response.json({ ...data, active: 't', cursor: 1, events: [{ seq: 1, type: 'user', text: 'hello', turn_id: 't' }] }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+  vi.stubGlobal('fetch', fetch)
+  const app = mount(defineComponent({
+    components: { SideChats },
+    setup: () => ({ active: ref('') }),
+    template: '<SideChats v-model="active" source="s" :pending="false" /><main v-show="!active">Main</main>',
+  }), { attachTo: document.body })
+  try {
+    await flushPromises()
+    await app.get('nav button').trigger('click')
+    await flushPromises()
+    expect(fetch.mock.calls[0]![0]).toBe('/api/v1/sessions/s/btw')
+    expect(Object.keys(JSON.parse(fetch.mock.calls[0]![1].body))).toEqual(['request_id'])
+    expect(app.get('main').isVisible()).toBe(false)
+    await app.get('textarea').setValue('hello')
+    await app.get('nav button').trigger('click')
+    expect(app.get('section').isVisible()).toBe(false)
+    expect(app.get('main').isVisible()).toBe(true)
+    await app.get('nav span button').trigger('click')
+    expect(JSON.parse(sessionStorage.getItem('btw.tabs.s')!).selected).toBe('b')
+    expect(app.get('textarea').element.value).toBe('hello')
+    await app.get('footer button').trigger('click')
+    await flushPromises()
+    expect(fetch.mock.calls[1]![0]).toBe('/api/v1/btw/b/turns')
+    expect(app.get('article').text()).toBe('hello')
+    vi.stubGlobal('confirm', () => true)
+    await app.get('[aria-label="关闭侧会话"]').trigger('click')
+    await flushPromises()
+    expect(fetch.mock.calls[2]![1].method).toBe('DELETE')
+    expect(app.get('main').isVisible()).toBe(true)
+  } finally {
+    app.unmount()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})

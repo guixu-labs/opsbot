@@ -2405,13 +2405,13 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115,<0.137" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
-    { name = "workflow-controller-kernel", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fkernel&tag=v1.1.2" },
-    { name = "workflow-controller-plugin-agent-traceback", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fagent-traceback&tag=v1.1.2" },
-    { name = "workflow-controller-plugin-breather", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fbreather&tag=v1.1.2" },
-    { name = "workflow-controller-plugin-fake-driver", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Ffake-driver&tag=v1.1.2" },
-    { name = "workflow-controller-plugin-file-provenance", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Ffile-provenance&tag=v1.1.2" },
-    { name = "workflow-controller-plugin-graph", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fgraph&tag=v1.1.2" },
-    { name = "workflow-controller-plugin-staged-pipeline", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fstaged-pipeline&tag=v1.1.2" },
+    { name = "workflow-controller-kernel", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fkernel&tag=v1.1.3" },
+    { name = "workflow-controller-plugin-agent-traceback", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fagent-traceback&tag=v1.1.3" },
+    { name = "workflow-controller-plugin-breather", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fbreather&tag=v1.1.3" },
+    { name = "workflow-controller-plugin-fake-driver", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Ffake-driver&tag=v1.1.3" },
+    { name = "workflow-controller-plugin-file-provenance", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Ffile-provenance&tag=v1.1.3" },
+    { name = "workflow-controller-plugin-graph", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fgraph&tag=v1.1.3" },
+    { name = "workflow-controller-plugin-staged-pipeline", git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fstaged-pipeline&tag=v1.1.3" },
 ]
 
 [package.metadata.requires-dev]
@@ -2428,8 +2428,8 @@ dev = [
 
 [[package]]
 name = "workflow-controller-kernel"
-version = "1.1.2"
-source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fkernel&tag=v1.1.2#4a268b3f78ee86e659873d4c6e1431bdfbc6c13c" }
+version = "1.1.3"
+source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fkernel&tag=v1.1.3#cf772d8c1a16f4f7cb48347c7c2535fd76703e85" }
 dependencies = [
     { name = "aiohttp" },
     { name = "anyio" },
@@ -2449,7 +2449,7 @@ dependencies = [
 [[package]]
 name = "workflow-controller-plugin-agent-traceback"
 version = "0.1.0"
-source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fagent-traceback&tag=v1.1.2#4a268b3f78ee86e659873d4c6e1431bdfbc6c13c" }
+source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fagent-traceback&tag=v1.1.3#cf772d8c1a16f4f7cb48347c7c2535fd76703e85" }
 dependencies = [
     { name = "workflow-controller-kernel" },
 ]
@@ -2457,7 +2457,7 @@ dependencies = [
 [[package]]
 name = "workflow-controller-plugin-breather"
 version = "0.1.0"
-source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fbreather&tag=v1.1.2#4a268b3f78ee86e659873d4c6e1431bdfbc6c13c" }
+source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fbreather&tag=v1.1.3#cf772d8c1a16f4f7cb48347c7c2535fd76703e85" }
 dependencies = [
     { name = "workflow-controller-kernel" },
 ]
@@ -2465,7 +2465,7 @@ dependencies = [
 [[package]]
 name = "workflow-controller-plugin-fake-driver"
 version = "0.1.0"
-source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Ffake-driver&tag=v1.1.2#4a268b3f78ee86e659873d4c6e1431bdfbc6c13c" }
+source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Ffake-driver&tag=v1.1.3#cf772d8c1a16f4f7cb48347c7c2535fd76703e85" }
 dependencies = [
     { name = "workflow-controller-kernel" },
 ]
@@ -2473,7 +2473,7 @@ dependencies = [
 [[package]]
 name = "workflow-controller-plugin-file-provenance"
 version = "0.1.0"
-source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Ffile-provenance&tag=v1.1.2#4a268b3f78ee86e659873d4c6e1431bdfbc6c13c" }
+source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Ffile-provenance&tag=v1.1.3#cf772d8c1a16f4f7cb48347c7c2535fd76703e85" }
 dependencies = [
     { name = "workflow-controller-kernel" },
 ]
@@ -2481,7 +2481,7 @@ dependencies = [
 [[package]]
 name = "workflow-controller-plugin-graph"
 version = "0.1.0"
-source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fgraph&tag=v1.1.2#4a268b3f78ee86e659873d4c6e1431bdfbc6c13c" }
+source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fgraph&tag=v1.1.3#cf772d8c1a16f4f7cb48347c7c2535fd76703e85" }
 dependencies = [
     { name = "workflow-controller-kernel" },
 ]
@@ -2489,7 +2489,7 @@ dependencies = [
 [[package]]
 name = "workflow-controller-plugin-staged-pipeline"
 version = "0.1.0"
-source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fstaged-pipeline&tag=v1.1.2#4a268b3f78ee86e659873d4c6e1431bdfbc6c13c" }
+source = { git = "https://github.com/guixu-labs/axcor.git?subdirectory=packages%2Fplugins%2Fstaged-pipeline&tag=v1.1.3#cf772d8c1a16f4f7cb48347c7c2535fd76703e85" }
 dependencies = [
     { name = "workflow-controller-kernel" },
 ]
