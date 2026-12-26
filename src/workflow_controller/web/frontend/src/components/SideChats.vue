@@ -57,9 +57,7 @@ function owner() {
 }
 
 // 保留 HTTP 状态以区分过期与短时断线。
-function request(path: string, body: undefined, method: "DELETE"): Promise<void>
-function request(path: string, body?: object): Promise<Snapshot>
-async function request(path: string, body?: object, method = body ? "POST" : "GET"): Promise<Snapshot | void> {
+async function request(path: string, body?: object, method = body ? 'POST' : 'GET'): Promise<Response> {
   const res = await fetch('/api/v1/' + path, {
     method, headers: { 'Content-Type': 'application/json', 'X-Btw-Owner': owner() },
     body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
@@ -68,7 +66,14 @@ async function request(path: string, body?: object, method = body ? "POST" : "GE
     const detail = (await res.json().catch(() => ({}))).detail
     throw Object.assign(new Error(typeof detail === 'string' ? detail : 'Side Chat 请求失败 ' + res.status), { status: res.status })
   }
-  return res.status === 204 ? undefined : res.json()
+  return res
+}
+
+// 只有依赖会话快照的操作才需要解析响应体，心跳和删除只检查状态。
+async function requestSnapshot(path: string, body?: object): Promise<Snapshot> {
+  const res = await request(path, body)
+  if (res.status === 204) throw new Error('Side Chat 未返回会话数据')
+  return res.json()
 }
 
 // 持久化标签顺序，不保存消息或输入。
@@ -104,7 +109,7 @@ async function create() {
   creating.value = true
   createId ||= randomId()
   try {
-    const data = await request('sessions/' + encodeURIComponent(props.source) + '/btw', { request_id: createId, run_id: props.run })
+    const data = await requestSnapshot('sessions/' + encodeURIComponent(props.source) + '/btw', { request_id: createId, run_id: props.run })
     createId = ''
     if (disposed) await request('btw/' + data.btw_id, undefined, 'DELETE')
     else select(add(data))
@@ -140,7 +145,7 @@ async function poll(tab: Tab) {
   tab.polling = true
   try {
     const path = 'btw/' + tab.data.btw_id
-    update(tab, await request(path + '?after=' + tab.data.cursor))
+    update(tab, await requestSnapshot(path + '?after=' + tab.data.cursor))
     tab.offline = false
   } catch (e: any) {
     if (disposed) return
@@ -174,10 +179,12 @@ async function send(tab: Tab) {
   const text = tab.draft
   if (tab.retry?.text !== text) tab.retry = { text, turn_id: randomId() }
   try {
-    update(tab, await request('btw/' + tab.data.btw_id + '/turns', tab.retry))
+    update(tab, await requestSnapshot('btw/' + tab.data.btw_id + '/turns', tab.retry))
     tab.retry = undefined
     tab.draft = ''
   } catch (e: any) {
+    // 明确拒绝后换新 ID，结果未知时沿用原 ID 防止重复提交。
+    if (e.status >= 400 && e.status < 500) tab.retry = undefined
     toast.error(e.message)
     void poll(tab)
   } finally { tab.sending = false }
@@ -185,7 +192,7 @@ async function send(tab: Tab) {
 
 // 取消只作用于点击时的轮次。
 async function cancel(tab: Tab) {
-  try { update(tab, await request('btw/' + tab.data.btw_id + '/turns/' + tab.data.active + '/cancel', {})) }
+  try { update(tab, await requestSnapshot('btw/' + tab.data.btw_id + '/turns/' + tab.data.active + '/cancel', {})) }
   catch (e: any) { toast.error(e.message) }
 }
 
@@ -208,7 +215,7 @@ onMounted(async () => {
     const saved = JSON.parse(sessionStorage.getItem(key) || '{}')
     for (const id of saved.ids ?? []) {
       try {
-        const data = await request('btw/' + encodeURIComponent(id))
+        const data = await requestSnapshot('btw/' + encodeURIComponent(id))
         if (disposed) return
         if (data.source_id === props.source) add(data)
       } catch (e: any) { toast.warning(e.status === 410 || e.status === 404 ? '侧会话已失效' : '恢复失败，请刷新重试') }

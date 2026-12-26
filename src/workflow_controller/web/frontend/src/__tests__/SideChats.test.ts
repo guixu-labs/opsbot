@@ -59,3 +59,44 @@ it('creates by REST and switches without losing the draft or recreating the chat
     vi.unstubAllGlobals()
   }
 })
+
+it.each([
+  { failure: '409', reuse: false },
+  { failure: 'network', reuse: true },
+  { failure: '204', reuse: true },
+])('preserves the draft and chooses the retry ID after $failure', async ({ failure, reuse }) => {
+  sessionStorage.clear()
+  const chat = { btw_id: 'b', source_id: 's', active: null, cutoff: { timestamp: 'today' }, events: [], cursor: 0 }
+  const ids: string[] = []
+  const error = vi.fn()
+  vi.stubGlobal('$message', { error })
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (!url.endsWith('/turns')) return Response.json(chat)
+    ids.push(JSON.parse(String(init.body)).turn_id)
+    if (ids.length === 1) {
+      if (failure === 'network') throw new TypeError('offline')
+      return new Response(null, { status: Number(failure) })
+    }
+    return Response.json({ ...chat, cursor: 1, active: ids[1] })
+  })
+  const app = mount(SideChats, { props: { modelValue: '', source: 's', pending: false } })
+  try {
+    await flushPromises()
+    await app.get('nav button').trigger('click')
+    await flushPromises()
+    const input = app.get('textarea')
+    await input.setValue('same question')
+    await app.get('footer button').trigger('click')
+    await flushPromises()
+    expect(input.element.value).toBe('same question')
+    if (failure === '204') expect(error).toHaveBeenCalledWith('Side Chat 未返回会话数据')
+    await app.get('footer button').trigger('click')
+    await flushPromises()
+    expect(ids).toHaveLength(2)
+    expect(ids[0] === ids[1]).toBe(reuse)
+    expect(input.element.value).toBe('')
+  } finally {
+    app.unmount()
+    vi.unstubAllGlobals()
+  }
+})
