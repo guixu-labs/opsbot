@@ -18,7 +18,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "workflow-controller"
-version = "1.2.1"
+version = "1.2.2"
 description = "Workflow Controller 完整发行包 — Web 控制台、Insight 反代与 Context Bay 上传/导出（内核与内置插件来自 axcor 仓发行包）"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,7 +30,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-    "workflow-controller-kernel>=1.1.2",
+    "workflow-controller-kernel>=1.1.3",
     "workflow-controller-plugin-agent-traceback>=0.1.0",
     "workflow-controller-plugin-breather>=0.1.0",
     "workflow-controller-plugin-fake-driver>=0.1.0",
