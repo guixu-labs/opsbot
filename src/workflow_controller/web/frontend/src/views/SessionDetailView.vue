@@ -19,6 +19,7 @@ import { computed, ref, onMounted, onUnmounted, onActivated, onDeactivated, watc
 import { useRoute, useRouter } from 'vue-router'
 import { NButton, NInput, NSelect, NCard, NTag, NBadge, NFlex, NEmpty, NAlert, NSpin, NTabs, NTabPane, NText, NModal, NTimeline, NTimelineItem, NPopover, NDropdown, NProgress } from 'naive-ui'
 import { useSSE } from '../composables/useSSE'
+import SideChats from '../components/SideChats.vue'
 import { useSessions } from '../composables/useSessions'
 import { usePlugins } from '../composables/usePlugins'
 import { useToast } from '../composables/useToast'
@@ -56,6 +57,7 @@ const { sessions, eventsBySession, connected, pipeline, runStateEventCount } = u
 const { pause, resume, handoff, sendMessage, getSubagentHints, registerSubagentHint, clearSubagentHint, listSubagentAgents, getSessionInstructions, registerSessionInstruction, clearSessionInstruction } = useSessions()
 const { loadPlugins, pluginLoaded } = usePlugins()
 
+const activeChatTab = ref('')
 const sessionId = computed(() => route.params.id as string)
 const localSession = ref<SessionInfo | null>(null)
 const sessionLoading = ref(true)
@@ -1727,7 +1729,8 @@ function getInputPlaceholder(): string {
         </n-flex>
       </n-flex>
 
-      <div ref="panelsContainer" class="session-panels" :class="{ 'provenance-expanded': provenanceExpanded }">
+      <SideChats :key="sessionId" v-model="activeChatTab" :source="sessionId" :run="memberRunRouteId" :pending="memberRunPending" />
+      <div v-show="!activeChatTab" ref="panelsContainer" class="session-panels" :class="{ 'provenance-expanded': provenanceExpanded }">
         <!-- 左侧面板 -->
         <n-card
           v-show="!sidebarCollapsed"
