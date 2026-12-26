@@ -100,3 +100,30 @@ it.each([
     vi.unstubAllGlobals()
   }
 })
+
+it('forgets expired tabs on restore but retries temporary failures on the next visit', async () => {
+  sessionStorage.clear()
+  const key = 'btw.tabs.s'
+  sessionStorage.setItem(key, JSON.stringify({ ids: ['gone', 'retry', 'missing', 'live'], selected: 'gone' }))
+  const fetch = vi.fn(async (url: string) => {
+    const id = url.split('/').pop()
+    if (id === 'live') return Response.json({ btw_id: id, source_id: 's', cutoff: {}, events: [] })
+    return new Response(null, { status: id === 'retry' ? 503 : id === 'missing' ? 404 : 410 })
+  })
+  vi.stubGlobal('fetch', fetch)
+  const props = { modelValue: '', source: 's', pending: false }
+  let app = mount(SideChats, { props })
+  try {
+    await flushPromises()
+    expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual({ ids: ['retry', 'live'], selected: '' })
+    app.unmount()
+    fetch.mockClear()
+    app = mount(SideChats, { props })
+    await flushPromises()
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/v1/btw/retry', '/api/v1/btw/live'])
+  } finally {
+    app.unmount()
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  }
+})

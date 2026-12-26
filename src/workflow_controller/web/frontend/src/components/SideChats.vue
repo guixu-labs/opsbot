@@ -218,7 +218,19 @@ onMounted(async () => {
         const data = await requestSnapshot('btw/' + encodeURIComponent(id))
         if (disposed) return
         if (data.source_id === props.source) add(data)
-      } catch (e: any) { toast.warning(e.status === 410 || e.status === 404 ? '侧会话已失效' : '恢复失败，请刷新重试') }
+      } catch (e: any) {
+        if (disposed) return
+        if (e.status !== 404 && e.status !== 410) {
+          toast.warning('恢复失败，请刷新重试')
+          continue
+        }
+        // 仅移除明确失效的标签，保留暂时无法恢复的标签及其顺序。
+        saved.ids = saved.ids.filter((other: string) => other !== id)
+        if (saved.selected === id) saved.selected = ''
+        if (saved.ids.length) sessionStorage.setItem(key, JSON.stringify(saved))
+        else sessionStorage.removeItem(key)
+        toast.warning('侧会话已失效')
+      }
     }
     if (!disposed) select(tabs.value.find(t => t.data.btw_id === saved.selected))
   } catch {
