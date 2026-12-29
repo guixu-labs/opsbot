@@ -1070,6 +1070,34 @@ describe('SessionDetailView — 渲染健壮性与加载去重', () => {
     expect(body.some(line => line.text === longLine)).toBe(false)
   })
 
+  it('实时窗口淘汰 Developer 起止事件后仍保留已完成节点和后续 Designer', async () => {
+    const actual = await vi.importActual<typeof import('../composables/useTopology')>('../composables/useTopology')
+    const { deriveTopology } = await import('../composables/useTopology')
+    vi.mocked(deriveTopology).mockImplementation(actual.deriveTopology)
+    const { MAX_EVENTS } = await vi.importActual<typeof import('../composables/useSSE')>('../composables/useSSE')
+    mockEvents.value = { 'sess-1': [] }
+    const wrapper = await mountSessionDetail(makeSession())
+    const bucket = mockEvents.value['sess-1']!
+    let seq = 0
+    // 按 useSSE 的写入顺序连续推送，覆盖同一渲染周期内多次淘汰。
+    const push = (event_type: string, agent_id = '') => {
+      bucket.push({
+        session_id: 'sess-1', event_type, timestamp: new Date(++seq).toISOString(),
+        data: { agent_id, agent_type: agent_id },
+      })
+      if (bucket.length > MAX_EVENTS) bucket.shift()
+    }
+    push('subagent_start', 'developer')
+    push('subagent_stop', 'developer')
+    for (let i = 0; i < MAX_EVENTS; i++) push('notification')
+    push('subagent_start', 'designer')
+    await flushPromises()
+    const tree = wrapper.getComponent({ name: 'AgentTopologyGraph' }).props('topology')
+    expect(tree.nodes).toContainEqual(expect.objectContaining({ id: 'developer', status: 'completed' }))
+    expect(tree.nodes).toContainEqual(expect.objectContaining({ id: 'designer', status: 'running' }))
+    wrapper.unmount()
+  })
+
   it('同时间戳的并行 subagent_start（不同 agent_id）不被去重吞掉', async () => {
     // InteractionBridge 的 dispatchTimestamp 对并行派发相同：两条 start 事件
     // 共享 timestamp+event_type。旧去重键 ts:type 会吞掉第二条，拓扑图整

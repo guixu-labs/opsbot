@@ -368,15 +368,21 @@ async function loadConfig() {
   } catch {}
 }
 
+const historyEvents = ref<ClaudeEvent[]>([])
+let historyRequest = 0
+
+// 切换会话或重连时只接受最新响应，瞬时失败保留同会话的历史。
 async function loadHistoryEvents() {
-  if (!sessionId.value) return
+  const id = sessionId.value
+  const request = ++historyRequest
+  if (!id) return
   try {
-    const r = await fetch(`/api/v1/events?session_id=${sessionId.value}&since=0`)
-    if (!r.ok) { historyEvents.value = []; return }
+    const r = await fetch(`/api/v1/events?session_id=${id}&since=0`)
+    if (!r.ok) return
     const d = await r.json()
-    historyEvents.value = d.events || []
+    if (request === historyRequest && id === sessionId.value) historyEvents.value = d.events || []
   } catch {
-    historyEvents.value = []
+    // 等待下次激活或重连补齐。
   }
 }
 
@@ -430,7 +436,12 @@ onMounted(async () => {
 })
 
 // historyEvents/hints 由下方 watch(immediate) 首挂载触发，onActivated 覆盖再激活
+watch(connected, online => {
+  if (online) void loadHistoryEvents()
+})
+
 watch(sessionId, async () => {
+  historyEvents.value = []
   await loadHistoryEvents()
   await loadHints()
 }, { immediate: true })
@@ -454,26 +465,37 @@ onUnmounted(() => {
   panelsResizeObserver = null
 })
 
-const historyEvents = ref<ClaudeEvent[]>([])
+// 并行派发的兄弟节点可能共享时间戳，须按 agent_id 区分。
+function eventKey(e: ClaudeEvent): string {
+  const aid = e.data?.agent_id
+  return `${e.timestamp}:${e.event_type}:${typeof aid === 'string' ? aid : ''}`
+}
+
+const liveEvents = computed(() => eventsBySession.value[sessionId.value] || [])
+const archivedTopology = new Map<string, ClaudeEvent>()
+watch(sessionId, () => archivedTopology.clear(), { flush: 'sync' })
+
+// useSSE 每次从桶头淘汰一条。同步接住旧桶头，避免同一帧多个节点一起滑出窗口。
+watch(() => liveEvents.value[0], (_, ev) => {
+  if (!ev || ev.session_id !== sessionId.value) return
+  if (ev.event_type === 'subagent_start' || ev.event_type === 'subagent_stop') {
+    archivedTopology.set(eventKey(ev), ev)
+  } else if (['iteration_end', 'iteration_start', 'log_query'].includes(ev.event_type)) {
+    archivedTopology.set(eventKey(ev), { ...ev, data: {} })
+  }
+}, { flush: 'sync' })
 
 const sessionEvents = computed(() => {
-  const sse = eventsBySession.value[sessionId.value] || []
+  const sse = liveEvents.value
   const hist = historyEvents.value.filter(e => e.session_id === sessionId.value)
-  // 去重键须含 data.agent_id：并行派发的多个 subagent_start/stop 可共享同一
-  // 时间戳（InteractionBridge 的 dispatchTimestamp 相同），仅 ts+type 会把
-  // 兄弟子代理事件错误去重，拓扑图整节点丢失
-  const keyOf = (e: ClaudeEvent) => {
-    const aid = (e.data as Record<string, unknown> | null)?.agent_id
-    return `${e.timestamp}:${e.event_type}:${typeof aid === 'string' ? aid : ''}`
-  }
   const seen = new Set<string>()
   const dedupedSse = sse.filter(e => {
-    const k = keyOf(e)
+    const k = eventKey(e)
     if (seen.has(k)) return false
     seen.add(k)
     return true
   })
-  return [...dedupedSse, ...hist.filter(e => !seen.has(keyOf(e)))]
+  return [...dedupedSse, ...hist.filter(e => !seen.has(eventKey(e)))]
 })
 
 // watchdog 告警徽标计数（弹层用 popover，fault.* 告警事件从 sessionEvents 实时过滤）
@@ -1245,8 +1267,16 @@ const subagentContexts = computed(() => {
   return latest
 })
 
+// 优先采用实时和历史中的完整事件，归档只补调用树缺失的记录。
+const topologyEvents = computed(() => {
+  const events = sessionEvents.value
+  if (!archivedTopology.size) return events
+  const seen = new Set(events.map(eventKey))
+  return [...events, ...Array.from(archivedTopology.values()).filter(e => !seen.has(eventKey(e)))]
+})
+
 const topology = computed(() =>
-  deriveTopology(sessionEvents.value, session.value, sessionReviewerEnabled.value, {
+  deriveTopology(topologyEvents.value, session.value, sessionReviewerEnabled.value, {
     checkpoints: tracebackLoaded.value ? topoCheckpoints.value : [],
     forkSessions: tracebackLoaded.value ? topoForkSessions.value : [],
   }),
