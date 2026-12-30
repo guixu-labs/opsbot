@@ -1049,6 +1049,43 @@ describe('SettingsModal 全局设置保存', () => {
 })
 
 describe('SettingsModal 内置插件展示', () => {
+  it('检查点回滚使用中文表单，保存时保留原字段和嵌套类型', async () => {
+    mockPlugins.value = [
+      { name: 'agent_traceback', version: '0.1.0', enabled: true, path: '', extra: null, manifest: [] },
+    ]
+    mockInitialSection.value = '插件'
+    const { wrapper, setupState } = await mountSettings()
+    activeWrapper = wrapper
+    const fields = {
+      snapshot_dir: 'snapshots', ignore: ['dist'], snapshot_timeout_seconds: 30,
+      snapshot_git_state: true, snapshot_git_state_max_mb: 200,
+      reaper_enabled: true, reaper_max_age_days: 7,
+      reconstruct: {
+        enabled: true, bash_timeout_seconds: 30, bash_replay_mode: 'all',
+        git_hash_fidelity: true, max_replay_tool_calls: 5000, source_opencode_db: '',
+      },
+    }
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ fields }))
+    findButton('配置')!.click()
+    await flushPromises()
+    const body = document.body
+    expect(body.textContent).toContain('检查点回滚')
+    expect(body.textContent).toContain('快照保存目录')
+    expect(body.textContent).toContain('临时目录保留天数')
+    expect(body.textContent).toContain('单条命令超时')
+    for (const key of [...Object.keys(fields), ...Object.keys(fields.reconstruct)]) {
+      expect(body.textContent).not.toContain(key)
+      expect(body.querySelector(`input[placeholder="${key}"]`)).toBeNull()
+    }
+    Array.from(body.querySelectorAll<HTMLElement>('.n-checkbox'))
+      .find(box => box.textContent?.includes('同时保存 Git'))!.click()
+    await flushPromises()
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ ok: true }))
+    await setupState.savePluginConfig('agent_traceback')
+    const request = vi.mocked(fetch).mock.calls.at(-1)!
+    expect(JSON.parse(String(request[1]?.body))).toEqual({ fields: { ...fields, snapshot_git_state: false } })
+  })
+
   it('内置插件显示中文名和用途说明，未知插件回退显示原始 ID', async () => {
     mockPlugins.value = [
       {

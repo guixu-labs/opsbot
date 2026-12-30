@@ -196,7 +196,7 @@ defineExpose({ open })
     <n-flex vertical :size="16">
       <!-- 重放语义说明 -->
       <n-alert type="info" :bordered="false">
-        文件态与对话态将回到检查点时刻；模型与框架使用你当前的选择。
+        将在新会话中恢复检查点保存的文件和对话，并使用下方选择的模型和框架。
       </n-alert>
 
       <session-form

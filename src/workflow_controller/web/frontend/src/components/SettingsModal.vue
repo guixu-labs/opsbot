@@ -24,6 +24,7 @@ import { useConfirm } from '../composables/useConfirm'
 import { useAuth } from '../composables/useAuth'
 import { useSettingsModal } from '../composables/useSettingsModal'
 import { usePlugins } from '../composables/usePlugins'
+import CheckpointSettings from '../plugins/agent_traceback/CheckpointSettings.vue'
 import { DEFAULT_BRAND_NAME } from '../utils/brand'
 import { APPEARANCE_FONT_OPTIONS, APPEARANCE_THEMES, DEFAULT_THEME_VALUE, cssUrlString, useAppearance } from '../composables/useAppearance'
 import DirPicker from './common/DirPicker.vue'
@@ -233,7 +234,7 @@ async function togglePlugin(name: string) {
   const d = await r.json()
   if (d.error) { toast.error(d.error); tokenToggle.value = null; return }
   await loadPlugins()
-  toast.info(`${d.name} 已${d.enabled ? '启用' : '禁用'}（保存后生效）`)
+  toast.info(`${pluginPresentation.get(name)?.label ?? d.name} 已${d.enabled ? '启用' : '禁用'}（保存后生效）`)
   tokenToggle.value = null
 }
 
@@ -327,6 +328,7 @@ async function savePendingTemplates(fields: Record<string, any>) {
 }
 
 function pluginFieldKeys(name: string): string[] {
+  if (name === 'agent_traceback') return []
   const keys = Object.keys(pluginConfigs.value[name]?.fields || {})
   return name === 'breather'
     ? keys.filter(key => key !== 'context_threshold_pct' && key !== 'subagent_context_threshold_pct' && key !== 'group_handoff_prompt_path' && key !== 'handoff_filename')
@@ -381,7 +383,7 @@ async function savePluginConfig(name: string) {
     })
     const d = await r.json()
     if (!r.ok || d.error) { toast.error(d.error || d.detail || '保存失败') }
-    else { toast.success(`${name} 配置已保存`) }
+    else { toast.success(`${pluginPresentation.get(name)?.label ?? name} 配置已保存`) }
   } catch (e: any) {
     toast.error(`保存失败: ${e}`)
   }
@@ -1364,6 +1366,7 @@ function onDirSelected(path: string) {
                 <n-spin v-if="pluginConfigLoading===p.name" size="small" />
                 <n-alert v-else-if="pluginConfigs[p.name]?.error" type="error" :show-icon="true" style="margin-bottom:8px">{{ pluginConfigs[p.name].error }}</n-alert>
                 <n-flex v-else-if="pluginConfigs[p.name] && Object.keys(pluginConfigs[p.name].fields).length>0" vertical :size="10">
+                  <checkpoint-settings v-if="p.name==='agent_traceback'" v-model="pluginConfigs[p.name].fields" />
                   <template v-if="p.name==='breather'">
                     <n-form-item label="主代理阈值（%）" :show-feedback="false">
                       <n-flex vertical :size="4">

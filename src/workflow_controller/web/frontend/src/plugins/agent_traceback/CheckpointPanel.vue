@@ -113,7 +113,7 @@ const replayCheckpoint = ref<CheckpointInfo | null>(null)
 
 function onReplay(checkpointId: string) {
   const cp = checkpoints.value.find(c => c.checkpoint_id === checkpointId)
-  if (!cp) { toast.error('Checkpoint not found'); return }
+  if (!cp) { toast.error('未找到检查点'); return }
   replayCheckpoint.value = cp
   replayModalRef.value?.open()
 }
@@ -214,17 +214,17 @@ function subagentNoOf(cp: CheckpointInfo): number | undefined {
           @click="onReplay(cp.checkpoint_id)"
         >
           <span v-if="subagentNoOf(cp)" class="cp-no">#{{ subagentNoOf(cp) }}</span>
-          <span class="cp-icon" :title="cp.status">↻</span>
-          <span class="cp-type">{{ cp.trigger === 'session_complete' ? 'final' : (cp.agent_type || cp.agent_id?.slice(0, 8) || 'main') }}</span>
+          <span class="cp-icon" title="点击从此检查点回滚">↻</span>
+          <span class="cp-type">{{ cp.trigger === 'session_complete' ? '会话结束' : (cp.agent_type || cp.agent_id?.slice(0, 8) || '主代理') }}</span>
           <button
             class="cp-preview-btn"
-            title="预览检查点文件态"
+            title="预览检查点文件"
             @click.stop="openFilePreview(cp.checkpoint_id)"
           ><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></button>
           <span class="cp-time">{{ formatCheckpointTime(cp.created_at) }}</span>
         </div>
       </div>
-      <n-empty v-else size="small" :description="checkpoints.length === 0 ? '无检查点 — 在 Dashboard 启用 Traceback 后运行会话即可创建' : '无可重放检查点（快照可能失败或超时）'" />
+      <n-empty v-else size="small" :description="checkpoints.length === 0 ? '暂无检查点。请在设置的插件列表中启用「检查点回滚」，然后运行会话。' : '无可重放检查点（快照可能失败或超时）'" />
     </n-card>
 
     <!-- Fork sessions (traceback replays of this session) -->
@@ -257,21 +257,21 @@ function subagentNoOf(cp: CheckpointInfo): number | undefined {
   <div class="replay-overlay" v-if="showFilePreview" @click.self="showFilePreview = false">
     <div class="file-preview-dialog">
       <div class="file-preview-header">
-        <h3 class="replay-title">检查点文件态预览</h3>
-        <span class="file-preview-cp" v-if="previewCheckpoint">{{ previewCheckpoint.checkpoint_id }} · iter {{ previewCheckpoint.iteration }}</span>
+        <h3 class="replay-title">检查点文件预览</h3>
+        <span class="file-preview-cp" v-if="previewCheckpoint">{{ previewCheckpoint.checkpoint_id }} · 第 {{ previewCheckpoint.iteration }} 轮</span>
       </div>
       <div class="file-preview-breadcrumb">
-        <span class="fp-crumb clickable" @click="loadPreviewDir('')">root</span>
+        <span class="fp-crumb clickable" @click="loadPreviewDir('')">根目录</span>
         <template v-for="(seg, i) in previewPath ? previewPath.split('/') : []" :key="i">
           <span class="fp-sep">/</span>
           <span class="fp-crumb clickable" @click="loadPreviewDir(previewPath.split('/').slice(0, i + 1).join('/'))">{{ seg }}</span>
         </template>
-        <button v-if="previewPath" class="fp-up" @click="loadPreviewDir(previewUp())" title="Up">↑</button>
+        <button v-if="previewPath" class="fp-up" @click="loadPreviewDir(previewUp())" title="返回上级目录">↑</button>
       </div>
       <div class="file-preview-body">
         <div class="file-list" v-if="!previewFile">
-          <div v-if="previewLoading" class="fp-empty">Loading…</div>
-          <div v-else-if="previewFiles.length === 0" class="fp-empty">No files</div>
+          <div v-if="previewLoading" class="fp-empty">加载中…</div>
+          <div v-else-if="previewFiles.length === 0" class="fp-empty">目录为空</div>
           <div
             v-for="f in previewFiles"
             :key="f.path"
@@ -284,8 +284,8 @@ function subagentNoOf(cp: CheckpointInfo): number | undefined {
           </div>
         </div>
         <div v-else class="file-content-view">
-          <button class="fp-back" @click="previewFile = null">← back to {{ previewPath || 'root' }}</button>
-          <div class="fp-file-name">{{ previewFile.name }} <span class="fp-size" v-if="previewFile.size">{{ previewFile.size }} bytes</span></div>
+          <button class="fp-back" @click="previewFile = null">← 返回{{ previewPath || '根目录' }}</button>
+          <div class="fp-file-name">{{ previewFile.name }} <span class="fp-size" v-if="previewFile.size">{{ previewFile.size }} 字节</span></div>
           <pre class="fp-content">{{ previewFile.content }}</pre>
         </div>
       </div>
