@@ -50,14 +50,14 @@ test('MX-04 检查点重放 fork 真链路（吸收 PL-01 + SD-10 fork 段）：
     ).length
   }, { timeout: 30_000, intervals: [1_000] }).toBeGreaterThan(0)
 
-  // 检查点面板（PL-01）：final 检查点列表项（↻ 图标）→ 点击开重放弹窗。
-  // 点击目标用 .cp-type（类型文本）：整行中心会落在行内「预览检查点文件态」
+  // 检查点面板（PL-01）：会话结束检查点列表项（↻ 图标）→ 点击开重放弹窗。
+  // 点击目标用 .cp-type（类型文本）：整行中心会落在行内「预览检查点文件」
   // 按钮上（stopPropagation，开的是文件预览弹窗而非重放弹窗）。
   await page.getByText('检查点', { exact: true }).first().click()
   const checkpointItem = page.locator('.checkpoint-item').first()
   await expect(checkpointItem).toBeVisible({ timeout: 15_000 })
   await expect(checkpointItem.locator('.cp-icon')).toHaveText('↻')
-  await expect(checkpointItem.getByText('final')).toBeVisible()
+  await expect(checkpointItem.getByText('会话结束')).toBeVisible()
   await checkpointItem.locator('.cp-type').click()
 
   // ReplayConfigModal：等表单按 origin 项目配置装载（框架继承 claude_cli、

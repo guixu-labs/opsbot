@@ -155,7 +155,7 @@ test('MX-13 插件启停与行内配置真链路：动态 tab 联动 + 配置回
   const po = new SettingsPO(page)
   await po.open('插件')
   await po.togglePlugin('agent_traceback')
-  await po.expectToast('agent_traceback 已禁用（保存后生效）')
+  await po.expectToast('检查点回滚 已禁用（保存后生效）')
   await expect.poll(async () => {
     const res = await page.request.get('/api/v1/plugins')
     const entry = ((await res.json()).plugins || [])
@@ -169,7 +169,7 @@ test('MX-13 插件启停与行内配置真链路：动态 tab 联动 + 配置回
   // 重新启用 → manifest 恢复 → 插件 tab 回来（动态 tab 联动的正向路径）。
   await po.open('插件')
   await po.togglePlugin('agent_traceback')
-  await po.expectToast('agent_traceback 已启用（保存后生效）')
+  await po.expectToast('检查点回滚 已启用（保存后生效）')
   await page.goto(`/session/${sessionId}`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByText('检查点', { exact: true }).first())
     .toBeVisible({ timeout: 15_000 })
@@ -179,7 +179,7 @@ test('MX-13 插件启停与行内配置真链路：动态 tab 联动 + 配置回
   await po.expandPluginConfig('breather')
   await po.fillField('主代理阈值（%）', '80')
   await po.savePluginConfig('breather')
-  await po.expectToast('breather 配置已保存')
+  await po.expectToast('上下文交接 配置已保存')
   await expect.poll(async () => {
     const res = await page.request.get('/api/v1/plugins/breather/config')
     return (await res.json()).fields.context_threshold_pct
@@ -187,5 +187,5 @@ test('MX-13 插件启停与行内配置真链路：动态 tab 联动 + 配置回
 
   await po.fillField('主代理阈值（%）', String(originalThreshold))
   await po.savePluginConfig('breather')
-  await po.expectToast('breather 配置已保存')
+  await po.expectToast('上下文交接 配置已保存')
 })
